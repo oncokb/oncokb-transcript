@@ -38,6 +38,7 @@ import { observer } from 'mobx-react';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from 'reactstrap';
 import BadgeGroup from '../BadgeGroup';
+import DefaultBadge from 'app/shared/badge/DefaultBadge';
 import { DeleteSectionButton } from '../button/DeleteSectionButton';
 import FirebaseList from '../list/FirebaseList';
 import MutationLastModified from '../mutation/mutation-last-modified';
@@ -62,6 +63,10 @@ export interface IMutationCollapsibleProps extends StoreProps {
   parsedHistoryList: Map<string, FlattenedHistory[]> | undefined;
   showLastModified?: boolean;
 }
+
+const ATYPICAL_MUTATION_TOOLTIP_OVERLAY = (
+  <div>Users query this alteration by name, so its name should not be changed unless it is unlocked.</div>
+);
 
 const MutationCollapsible = ({
   mutationPath,
@@ -98,6 +103,7 @@ const MutationCollapsible = ({
   const [simpleConfirmModalBody, setSimpleConfirmModalBody] = useState<string | undefined>(undefined);
   const [mutationSummaryRef, setMutationSummaryRef] = useState<HTMLElement | null>(null);
   const [associatedRangeId, setAssociatedRangeId] = useState<string | undefined>(undefined);
+  const [isAtypical, setIsAtypical] = useState(false);
 
   useEffect(() => {
     const arr = annotatedAltsCache?.get(hugoSymbol ?? '', [{ name: mutationName, alterations: mutationAlterations }]) ?? [];
@@ -195,6 +201,11 @@ const MutationCollapsible = ({
     callbacks.push(
       onValue(ref(firebaseDb, `${mutationPath}/associatedRangeId`), snapshot => {
         setAssociatedRangeId(snapshot.val());
+      }),
+    );
+    callbacks.push(
+      onValue(ref(firebaseDb, `${mutationPath}/atypical`), snapshot => {
+        setIsAtypical(!!snapshot.val());
       }),
     );
 
@@ -365,11 +376,18 @@ const MutationCollapsible = ({
           </>
         }
         badge={
-          <BadgeGroup
-            firebasePath={mutationPath}
-            showDemotedBadge={mutationNameReview?.demotedToVus || false}
-            showDeletedBadge={isMutationPendingDelete}
-          />
+          <>
+            {isAtypical && (
+              <DefaultBadge color="info" tooltipOverlay={ATYPICAL_MUTATION_TOOLTIP_OVERLAY}>
+                Atypical
+              </DefaultBadge>
+            )}
+            <BadgeGroup
+              firebasePath={mutationPath}
+              showDemotedBadge={mutationNameReview?.demotedToVus || false}
+              showDeletedBadge={isMutationPendingDelete}
+            />
+          </>
         }
         isPendingDelete={isMutationPendingDelete}
       >

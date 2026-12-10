@@ -114,6 +114,10 @@ Generic styles
   margin-right: 0.5rem;
 }
 
+.warning-message > svg {
+  flex-shrink: 0;
+}
+
 .break {
   white-space: normal;
   word-break: break-all;

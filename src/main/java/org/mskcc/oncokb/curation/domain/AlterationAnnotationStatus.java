@@ -8,6 +8,8 @@ public class AlterationAnnotationStatus extends EntityStatus<Alteration> {
 
     AnnotationDTO annotation = new AnnotationDTO();
 
+    boolean atypicalCandidate = false;
+
     public String getQueryId() {
         return queryId;
     }
@@ -22,5 +24,13 @@ public class AlterationAnnotationStatus extends EntityStatus<Alteration> {
 
     public void setAnnotation(AnnotationDTO annotation) {
         this.annotation = annotation;
+    }
+
+    public boolean isAtypicalCandidate() {
+        return atypicalCandidate;
+    }
+
+    public void setAtypicalCandidate(boolean atypicalCandidate) {
+        this.atypicalCandidate = atypicalCandidate;
     }
 }

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mskcc.oncokb.curation.util.AlterationUtils.isAtypicalCandidate;
 import static org.mskcc.oncokb.curation.util.AlterationUtils.isFusionMissingDoubleColon;
 import static org.mskcc.oncokb.curation.util.AlterationUtils.parseProteinChange;
 
@@ -187,6 +188,25 @@ public class AlterationUtilsTest {
         assertFalse(isFusionMissingDoubleColon("V600E"));
         // an underscore outside of a fusion name is a protein change position range
         assertFalse(isFusionMissingDoubleColon("118_153trunc"));
+    }
+
+    @Test
+    public void testIsAtypicalCandidate() {
+        AlterationUtils alterationUtils = new AlterationUtils();
+
+        assertTrue(isAtypicalCandidate(alterationUtils.parseAlteration("vIII").getEntity()));
+        assertTrue(isAtypicalCandidate(alterationUtils.parseAlteration("Exon 2 Deletions").getEntity()));
+        assertTrue(isAtypicalCandidate(alterationUtils.parseAlteration("p61BRAF-V600E").getEntity()));
+
+        assertFalse(isAtypicalCandidate(alterationUtils.parseAlteration("V7").getEntity()));
+
+        assertFalse(isAtypicalCandidate(alterationUtils.parseAlteration("V600E").getEntity()));
+        assertFalse(isAtypicalCandidate(alterationUtils.parseAlteration("V200_G300del").getEntity()));
+        assertFalse(isAtypicalCandidate(alterationUtils.parseAlteration("Truncating Mutations").getEntity()));
+        assertFalse(isAtypicalCandidate(alterationUtils.parseAlteration("Amplification").getEntity()));
+        assertFalse(isAtypicalCandidate(alterationUtils.parseAlteration("BCR::ABL1 Fusion").getEntity()));
+        assertFalse(isAtypicalCandidate(alterationUtils.parseAlteration("c.100A>G").getEntity()));
+        assertFalse(isAtypicalCandidate(null));
     }
 
     private static String getMessage(EntityStatus<?> status) {

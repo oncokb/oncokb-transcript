@@ -248,6 +248,7 @@ public class MainService {
 
         // update alteration type
         Alteration parsedAlteration = alterationWithEntityStatus.getEntity();
+        alterationWithStatus.setAtypicalCandidate(AlterationUtils.isAtypicalCandidate(parsedAlteration));
         if (parsedAlteration.getType() != null) {
             alteration.setType(parsedAlteration.getType());
         }

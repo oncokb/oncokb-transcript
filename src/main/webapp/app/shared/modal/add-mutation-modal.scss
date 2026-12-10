@@ -4,3 +4,33 @@
   justify-content: center;
   align-items: flex-start;
 }
+
+.atypical-toggle {
+  label {
+    cursor: pointer;
+  }
+
+  .form-check-input {
+    cursor: pointer;
+    transition:
+      background-position 0.2s ease-in-out,
+      background-color 0.2s ease-in-out,
+      border-color 0.2s ease-in-out,
+      box-shadow 0.2s ease-in-out;
+
+    &:hover:not(:disabled) {
+      box-shadow: 0 0 0 0.2rem rgba(var(--bs-primary-rgb), 0.15);
+    }
+  }
+
+  &.disabled,
+  &.disabled label {
+    cursor: not-allowed;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .form-check-input {
+      transition: none;
+    }
+  }
+}

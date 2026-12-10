@@ -357,6 +357,12 @@ export interface AlterationAnnotationStatus {
    * @type {boolean}
    * @memberof AlterationAnnotationStatus
    */
+  atypicalCandidate?: boolean;
+  /**
+   *
+   * @type {boolean}
+   * @memberof AlterationAnnotationStatus
+   */
   ok?: boolean;
   /**
    *
