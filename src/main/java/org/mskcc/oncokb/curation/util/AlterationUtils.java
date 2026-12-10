@@ -371,7 +371,6 @@ public class AlterationUtils {
             parsedAlteration != null &&
             parsedAlteration.getType() == null &&
             StringUtils.isEmpty(parsedAlteration.getProteinChange()) &&
-            // A missed prompt leaves an atypical name unlocked, so a missing consequence counts as a candidate
             (parsedAlteration.getConsequence() == null || UNKNOWN.name().equals(parsedAlteration.getConsequence().getTerm()))
         );
     }
