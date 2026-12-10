@@ -366,6 +366,15 @@ public class AlterationUtils {
         return message;
     }
 
+    public static boolean isAtypicalCandidate(Alteration parsedAlteration) {
+        return (
+            parsedAlteration != null &&
+            parsedAlteration.getType() == null &&
+            StringUtils.isEmpty(parsedAlteration.getProteinChange()) &&
+            (parsedAlteration.getConsequence() == null || UNKNOWN.name().equals(parsedAlteration.getConsequence().getTerm()))
+        );
+    }
+
     public static Boolean isFusion(String variant) {
         if (StringUtils.isEmpty(variant)) {
             return false;

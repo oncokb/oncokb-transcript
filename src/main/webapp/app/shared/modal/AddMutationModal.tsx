@@ -9,7 +9,7 @@ import { FaChevronDown, FaChevronUp, FaExclamationTriangle, FaPlus } from 'react
 import ReactSelect, { GroupBase, MenuPlacement } from 'react-select';
 import CreatableSelect from 'react-select/creatable';
 import { isNumber } from 'react-jhipster';
-import { Alert, Button, Col, Input, Row, Spinner } from 'reactstrap';
+import { Alert, Button, Col, FormGroup, Input, Row, Spinner } from 'reactstrap';
 import { Alteration, Mutation, VusObjList } from '../model/firebase/firebase.model';
 import {
   AlterationAnnotationStatus,
@@ -39,9 +39,15 @@ import { SopPageLink } from '../links/SopPageLink';
 import {
   AlterationData,
   convertAlterationDataToAlteration,
+  convertToAtypicalAlteration,
   convertEntityStatusAlterationToAlterationData,
+  getAtypicalMutationErrors,
+  getAtypicalMutationWarning,
   getFullAlterationName,
+  getUndecidedAtypicalCandidates,
 } from '../util/alteration-utils';
+
+const ATYPICAL_UNLOCK_CONFIRMATION = 'unlock';
 
 interface IAddMutationModalProps extends StoreProps {
   hugoSymbol: string | undefined;
@@ -91,6 +97,9 @@ function AddMutationModal({
   const [isFetchingAlteration, setIsFetchingAlteration] = useState(false);
   const [isFetchingExcludingAlteration, setIsFetchingExcludingAlteration] = useState(false);
   const [isConfirmPending, setIsConfirmPending] = useState(false);
+  const [isAtypical, setIsAtypical] = useState(false);
+  const [isAtypicalUnlocked, setIsAtypicalUnlocked] = useState(false);
+  const [atypicalUnlockInputValue, setAtypicalUnlockInputValue] = useState('');
 
   const [vusList, setVusList] = useState<VusObjList | null>(null);
 
@@ -250,6 +259,7 @@ function AddMutationModal({
     }
 
     if (mutationToEdit) {
+      setIsAtypical(!!mutationToEdit.atypical);
       setExistingAlterations();
     }
   }, [mutationToEdit]);
@@ -261,6 +271,8 @@ function AddMutationModal({
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  const isAtypicalLocked = !!mutationToEdit?.atypical && !mutationToEdit.name_review?.added && !isAtypicalUnlocked;
 
   const currentMutationNames = useMemo(() => {
     return tabStates.map(state => getFullAlterationName({ ...state, comment: '' }).toLowerCase()).sort();
@@ -651,7 +663,8 @@ function AddMutationModal({
       );
     }
 
-    if (tabAlterationData.warnings && tabAlterationData.warnings.length > 0) {
+    const hasUndecidedAtypicalCandidate = !isExcluding && isUndecidedAtypicalCandidate(tabAlterationData);
+    if ((tabAlterationData.warnings && tabAlterationData.warnings.length > 0) || hasUndecidedAtypicalCandidate) {
       return (
         <span>
           <FaExclamationTriangle className="text-warning me-1 mb-1" />
@@ -664,8 +677,13 @@ function AddMutationModal({
   }
 
   function getTabContent(alterationData: AlterationData, alterationIndex: number, excludingIndex?: number) {
+    const isAtypicalTab = isAtypical && _.isNil(excludingIndex);
     const excludingSection =
-      !_.isNil(excludingIndex) || alterationData.type === 'GENOMIC_CHANGE' ? <></> : getExcludingSection(alterationData, alterationIndex);
+      !_.isNil(excludingIndex) || alterationData.type === 'GENOMIC_CHANGE' || (isAtypicalTab && alterationData.excluding.length === 0) ? (
+        <></>
+      ) : (
+        getExcludingSection(alterationData, alterationIndex)
+      );
 
     let content: JSX.Element;
     switch (alterationData.type) {
@@ -688,6 +706,9 @@ function AddMutationModal({
         content = getOtherContent(alterationData, alterationIndex, excludingIndex);
         break;
     }
+    if (isAtypicalTab) {
+      content = getOtherContent(alterationData, alterationIndex, excludingIndex);
+    }
 
     if (alterationData.error) {
       return getErrorSection(alterationData, alterationIndex, excludingIndex);
@@ -695,18 +716,22 @@ function AddMutationModal({
 
     return (
       <>
+        {_.isNil(excludingIndex) && getAtypicalToggle()}
+        {_.isNil(excludingIndex) && getAtypicalCandidatePrompt(alterationData, alterationIndex)}
         {alterationData.warnings &&
           alterationData.warnings.map((msg, i) => (
             <Alert key={i} color="warning" className="alteration-message" fade={false}>
               {msg}
             </Alert>
           ))}
-        <AddMutationModalDropdown
-          label="Type"
-          options={typeOptions}
-          value={typeOptions.find(option => option.value === alterationData.type) ?? { label: '', value: undefined }}
-          onChange={newValue => handleFieldChange(newValue?.value, 'type', alterationIndex, excludingIndex)}
-        />
+        {!isAtypicalTab && (
+          <AddMutationModalDropdown
+            label="Type"
+            options={typeOptions}
+            value={typeOptions.find(option => option.value === alterationData.type) ?? { label: '', value: undefined }}
+            onChange={newValue => handleFieldChange(newValue?.value, 'type', alterationIndex, excludingIndex)}
+          />
+        )}
         <AddMutationModalField
           label="Alteration"
           value={
@@ -716,6 +741,7 @@ function AddMutationModal({
           }
           isLoading={_.isNil(excludingIndex) ? isFetchingAlteration : isFetchingExcludingAlteration}
           placeholder="Input alteration"
+          disabled={isAtypicalLocked}
           onChange={newValue => handleAlterationChange(newValue, alterationIndex, excludingIndex)}
         />
         {content}
@@ -727,6 +753,68 @@ function AddMutationModal({
         />
         {excludingSection}
       </>
+    );
+  }
+
+  function isUndecidedAtypicalCandidate(alterationData: AlterationData) {
+    return getUndecidedAtypicalCandidates([alterationData], isAtypical && tabStates.length === 1).length > 0;
+  }
+
+  async function handleAtypicalChange(newIsAtypical: boolean) {
+    setIsAtypical(newIsAtypical);
+    if (newIsAtypical) {
+      return;
+    }
+
+    const annotations = await Promise.all(
+      tabStates.map(state => (state.annotatedType === undefined ? fetchAlteration(state.alteration) : undefined)),
+    );
+    setTabStates(states =>
+      states.map((state, index) => {
+        const annotation = annotations[index];
+        const annotated = annotation ? convertEntityStatusAlterationToAlterationData(annotation, state.alteration, [], '') : state;
+        return {
+          ...state,
+          type: annotated.annotatedType ?? state.type,
+          consequence: annotated.annotatedConsequence ?? state.consequence,
+          annotatedType: annotated.annotatedType,
+          annotatedConsequence: annotated.annotatedConsequence,
+        };
+      }),
+    );
+  }
+
+  function confirmNotAtypical(alterationIndex: number) {
+    setTabStates(states => {
+      const newStates = _.cloneDeep(states);
+      newStates[alterationIndex].notAtypicalConfirmed = true;
+      return newStates;
+    });
+  }
+
+  function getAtypicalCandidatePrompt(alterationData: AlterationData, alterationIndex: number) {
+    if (!isUndecidedAtypicalCandidate(alterationData)) {
+      return <></>;
+    }
+
+    const canBeAtypical = tabStates.length === 1;
+    return (
+      <Alert color="warning" className="alteration-message" fade={false} data-testid="atypical-candidate-prompt">
+        <div>
+          <b>{alterationData.alteration}</b> has no protein change.{' '}
+          {canBeAtypical ? 'Is it atypical?' : 'If it is atypical, curate it as its own mutation.'}
+        </div>
+        <div className="d-flex justify-content-end mt-2">
+          <Button color="secondary" outline size="sm" onClick={() => confirmNotAtypical(alterationIndex)}>
+            Not atypical
+          </Button>
+          {canBeAtypical && (
+            <Button className="ms-1" color="primary" size="sm" onClick={() => handleAtypicalChange(true)}>
+              Mark as atypical
+            </Button>
+          )}
+        </div>
+      </Alert>
     );
   }
 
@@ -855,6 +943,7 @@ function AddMutationModal({
           label="Name"
           value={alterationData.name}
           placeholder="Input name"
+          disabled={isAtypicalLocked}
           onChange={newValue => handleFieldChange(newValue, 'name', alterationIndex, excludingIndex)}
         />
       </div>
@@ -984,6 +1073,80 @@ function AddMutationModal({
     );
   }
 
+  function getAtypicalToggle() {
+    const toggleId = 'add-mutation-modal-atypical';
+    const isDisabled = isAtypicalLocked || (!isAtypical && tabStates.length !== 1);
+    return (
+      <div className={classNames('d-flex align-items-center mb-3 atypical-toggle', isDisabled && 'disabled')}>
+        <Col className="px-0 col-3 me-3">
+          <div className="d-flex align-items-center">
+            <label htmlFor={toggleId} className="mb-0 me-2">
+              Atypical
+            </label>
+            <InfoIcon
+              overlay={
+                <div>
+                  Has no protein change, so users query it by name, ie EGFR vIII. Only for a mutation with one alteration. After review, its
+                  name should not be changed unless it is unlocked.
+                </div>
+              }
+            />
+          </div>
+        </Col>
+        <Col className="px-0">
+          <FormGroup switch className="mb-0">
+            <Input
+              id={toggleId}
+              type="switch"
+              role="switch"
+              checked={isAtypical}
+              disabled={isDisabled}
+              onChange={event => handleAtypicalChange(event.target.checked)}
+            />
+          </FormGroup>
+        </Col>
+      </div>
+    );
+  }
+
+  function getAtypicalLockedAlert() {
+    const unlockInputId = 'add-mutation-modal-atypical-unlock';
+    return (
+      <>
+        {isAtypicalLocked && (
+          <Alert color="warning" fade={false} data-testid="atypical-locked-alert">
+            <div>
+              <b>{mutationToEdit?.name}</b> is an atypical alteration, so its name should not be changed. Users query it by name, and
+              changing it will break their API integrations. Notify users before unlocking.
+            </div>
+            <label htmlFor={unlockInputId} className="small text-muted mt-2 mb-1">
+              To confirm, type <i>{ATYPICAL_UNLOCK_CONFIRMATION}</i> in the field.
+            </label>
+            <div className="d-flex">
+              <Input
+                id={unlockInputId}
+                bsSize="sm"
+                value={atypicalUnlockInputValue}
+                placeholder={ATYPICAL_UNLOCK_CONFIRMATION}
+                onChange={event => setAtypicalUnlockInputValue(event.target.value)}
+              />
+              <Button
+                className="ms-2 text-nowrap"
+                color="danger"
+                outline
+                size="sm"
+                disabled={atypicalUnlockInputValue !== ATYPICAL_UNLOCK_CONFIRMATION}
+                onClick={() => setIsAtypicalUnlocked(true)}
+              >
+                Unlock
+              </Button>
+            </div>
+          </Alert>
+        )}
+      </>
+    );
+  }
+
   const modalBody = (
     <>
       <Row className="align-items-center mb-3">
@@ -995,7 +1158,7 @@ function AddMutationModal({
               DropdownIndicator: null,
             }}
             isMulti
-            isDisabled={convertOptions?.isConverting}
+            isDisabled={convertOptions?.isConverting || isAtypicalLocked}
             menuIsOpen={false}
             placeholder="Enter alteration(s)"
             inputValue={inputValue}
@@ -1020,7 +1183,7 @@ function AddMutationModal({
           <>
             <Col className="col-auto ps-2">
               <div>
-                <Button color="primary" disabled={!inputValue} onClick={handleAlterationAdded}>
+                <Button color="primary" disabled={!inputValue || isAtypicalLocked} onClick={handleAlterationAdded}>
                   Add
                 </Button>
                 <InfoIcon className="ms-2" overlay={<AddMutationInputOverlay />}></InfoIcon>
@@ -1029,6 +1192,7 @@ function AddMutationModal({
           </>
         ) : undefined}
       </Row>
+      {getAtypicalLockedAlert()}
       {tabStates.length > 0 && (
         <div className="pe-3" data-testid={'add-mutation-modal-tabs'}>
           <Tabs
@@ -1076,9 +1240,21 @@ function AddMutationModal({
     modalErrorMessages.push(`${fusion} must include ${hugoSymbol} as a gene partner because you are curating under ${hugoSymbol}`);
   }
 
-  let modalWarningMessage: string | undefined = undefined;
+  const atypicalErrors = isAtypical && tabStates.length > 0 ? getAtypicalMutationErrors(tabStates) : [];
+  const undecidedAtypicalCandidates = getUndecidedAtypicalCandidates(tabStates, isAtypical);
+  modalErrorMessages.push(
+    ...atypicalErrors,
+    ...undecidedAtypicalCandidates.map(candidate => `Decide whether ${candidate.alteration} is an atypical alteration`),
+  );
+
+  const modalWarningMessages: string[] = [];
   if (convertOptions?.isConverting && !isEqualIgnoreCase(convertOptions.alteration, currentMutationNames.join(', '))) {
-    modalWarningMessage = 'Name differs from original VUS name';
+    modalWarningMessages.push('Name differs from original VUS name');
+  }
+
+  const atypicalWarning = getAtypicalMutationWarning(mutationToEdit, tabStates, isAtypical);
+  if (atypicalWarning) {
+    modalWarningMessages.push(atypicalWarning);
   }
 
   const hasInvalidProteinPositions = tabStates.some(
@@ -1093,7 +1269,13 @@ function AddMutationModal({
       onCancel={onCancel}
       onConfirm={async () => {
         const newMutation = mutationToEdit ? _.cloneDeep(mutationToEdit) : new Mutation('');
-        const newAlterations = tabStates.map(state => convertAlterationDataToAlteration(state));
+        let newAlterations = tabStates.map(state => convertAlterationDataToAlteration(state));
+        if (isAtypical) {
+          newAlterations = newAlterations.map(alteration => convertToAtypicalAlteration(alteration));
+          newMutation.atypical = true;
+        } else if (newMutation.atypical) {
+          newMutation.atypical = null;
+        }
         newMutation.name = newAlterations.map(alteration => alteration.name).join(', ');
         newMutation.alterations = newAlterations;
 
@@ -1107,7 +1289,7 @@ function AddMutationModal({
         }
       }}
       errorMessages={modalErrorMessages.length > 0 && errorMessagesEnabled ? modalErrorMessages : undefined}
-      warningMessages={modalWarningMessage ? [modalWarningMessage] : undefined}
+      warningMessages={modalWarningMessages.length > 0 ? modalWarningMessages : undefined}
       confirmButtonDisabled={
         tabStates.length === 0 ||
         mutationAlreadyExists.exists ||
@@ -1117,6 +1299,8 @@ function AddMutationModal({
         isFetchingExcludingAlteration ||
         tabStates.some(tab => tab.error || tab.excluding.some(ex => ex.error)) ||
         hasInvalidProteinPositions ||
+        atypicalErrors.length > 0 ||
+        undecidedAtypicalCandidates.length > 0 ||
         isConfirmPending
       }
       isConfirmPending={isConfirmPending}

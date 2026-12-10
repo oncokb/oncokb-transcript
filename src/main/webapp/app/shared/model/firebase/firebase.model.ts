@@ -265,6 +265,7 @@ export class Mutation {
   summary_review?: Review;
   summary_uuid: string = generateUuid();
   associatedRangeId?: string;
+  atypical?: boolean | null;
 
   // Germline
   mutation_specific_penetrance = new MutationSpecificPenetrance();

@@ -7,8 +7,9 @@ import { IRootStore } from 'app/stores';
 import { DataSnapshot, onValue, ref } from 'firebase/database';
 import _ from 'lodash';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { FaFilter, FaPlus, FaSort } from 'react-icons/fa';
-import { Button, Col, Container, FormGroup, Input, Label, Modal, ModalBody, ModalHeader, Row } from 'reactstrap';
+import { FaPlus, FaSort } from 'react-icons/fa';
+import { FiFilter } from 'react-icons/fi';
+import { Button, Col, Dropdown, DropdownMenu, DropdownToggle, FormGroup, Input, Label, Row } from 'reactstrap';
 import AddMutationButton from '../button/AddMutationButton';
 import ReactSelect from 'react-select';
 import * as styles from './styles.module.scss';
@@ -33,6 +34,7 @@ enum FilterType {
   TX_LEVEL,
   HOTSPOT,
   NEEDS_REVIEW,
+  ATYPICAL,
 }
 
 type Filter = {
@@ -53,6 +55,7 @@ const YES = 'Yes';
 const NO = 'No';
 const HOTSPOT_OPTIONS = [YES, NO];
 const NEEDS_REVIEW_OPTIONS = [YES, NO];
+const ATYPICAL_OPTIONS = [YES, NO];
 
 function MutationsSectionHeader({
   hugoSymbol,
@@ -72,32 +75,18 @@ function MutationsSectionHeader({
   const [mutations, setMutations] = useState<MutationList>({});
   const [metaReview, setMetaReview] = useState<MetaReview | null>(null);
 
-  const [showFilterModal, setShowFilterModal] = useState(false);
+  const [showFilterDropdown, setShowFilterDropdown] = useState(false);
   const [mutationFilter, setMutationFilter] = useState('');
   const [enabledCheckboxes, setEnabledCheckboxes] = useState<string[]>([]);
 
   const [oncogenicityFilter, setOncogenicityFilter] = useState(initFilterCheckboxState(FilterType.ONCOGENICITY, ONCOGENICITY_OPTIONS));
-  const [tempOncogenicityFilter, setTempOncogenicityFilter] = useState(
-    initFilterCheckboxState(FilterType.ONCOGENICITY, ONCOGENICITY_OPTIONS),
-  );
-
   const [mutationEffectFilter, setMutationEffectFilter] = useState(
     initFilterCheckboxState(FilterType.MUTATION_EFFECT, MUTATION_EFFECT_OPTIONS),
   );
-  const [tempMutationEffectFilter, setTempMutationEffectFilter] = useState(
-    initFilterCheckboxState(FilterType.MUTATION_EFFECT, MUTATION_EFFECT_OPTIONS),
-  );
-
   const [txLevelFilter, setTxLevelFilter] = useState(initFilterCheckboxState(FilterType.TX_LEVEL, TX_LEVEL_OPTIONS));
-  const [tempTxLevelFilter, setTempTxLevelFilter] = useState(initFilterCheckboxState(FilterType.TX_LEVEL, TX_LEVEL_OPTIONS));
-
   const [hotspotFilter, setHotspotFilter] = useState(initFilterCheckboxState(FilterType.HOTSPOT, HOTSPOT_OPTIONS));
-  const [tempHotspotFilter, setTempHotspotFilter] = useState(initFilterCheckboxState(FilterType.HOTSPOT, HOTSPOT_OPTIONS));
-
   const [needsReviewFilter, setNeedsReviewFilter] = useState(initFilterCheckboxState(FilterType.NEEDS_REVIEW, NEEDS_REVIEW_OPTIONS));
-  const [tempNeedsReviewFilter, setTempNeedsReviewFilter] = useState(
-    initFilterCheckboxState(FilterType.NEEDS_REVIEW, NEEDS_REVIEW_OPTIONS),
-  );
+  const [atypicalFilter, setAtypicalFilter] = useState(initFilterCheckboxState(FilterType.ATYPICAL, ATYPICAL_OPTIONS));
 
   const sortSelectRef = useRef<HTMLDivElement>(null);
 
@@ -212,7 +201,23 @@ function MutationsSectionHeader({
           }
         }
 
-        if (matchesName && matchesOncogenicity && matchesMutationEffect && matchesTxLevel() && isHotspotMatch && matchesReview()) {
+        function matchesAtypical() {
+          const selectedAtypical = atypicalFilter.filter(filter => filter.selected);
+          if (selectedAtypical.length !== 1) {
+            return true;
+          }
+          return (selectedAtypical[0].label === YES) === !!mutation.atypical;
+        }
+
+        if (
+          matchesName &&
+          matchesOncogenicity &&
+          matchesMutationEffect &&
+          matchesTxLevel() &&
+          isHotspotMatch &&
+          matchesReview() &&
+          matchesAtypical()
+        ) {
           return [...accumulator, mutationKey];
         }
 
@@ -232,28 +237,16 @@ function MutationsSectionHeader({
     txLevelFilter,
     hotspotFilter,
     needsReviewFilter,
+    atypicalFilter,
   ]);
 
-  const showFilterModalCancelButton = useMemo(() => {
-    return (
-      tempOncogenicityFilter.some(filter => filter.selected) ||
-      tempMutationEffectFilter.some(filter => filter.selected) ||
-      tempTxLevelFilter.some(filter => filter.selected) ||
-      tempHotspotFilter.some(filter => filter.selected) ||
-      tempNeedsReviewFilter.some(filter => filter.selected)
-    );
-  }, [tempOncogenicityFilter, tempMutationEffectFilter, tempTxLevelFilter, tempHotspotFilter, tempNeedsReviewFilter]);
+  const hasSelectedFilters = useMemo(() => {
+    return [oncogenicityFilter, mutationEffectFilter, txLevelFilter, hotspotFilter, needsReviewFilter, atypicalFilter]
+      .flat()
+      .some(filter => filter.selected);
+  }, [oncogenicityFilter, mutationEffectFilter, txLevelFilter, hotspotFilter, needsReviewFilter, atypicalFilter]);
 
-  const mutationsAreFiltered = useMemo(() => {
-    return (
-      oncogenicityFilter.some(filter => filter.selected) ||
-      mutationEffectFilter.some(filter => filter.selected) ||
-      txLevelFilter.some(filter => filter.selected) ||
-      mutationFilter ||
-      hotspotFilter.some(filter => filter.selected) ||
-      needsReviewFilter.some(filter => filter.selected)
-    );
-  }, [oncogenicityFilter, mutationEffectFilter, txLevelFilter, mutationFilter, hotspotFilter, needsReviewFilter]);
+  const mutationsAreFiltered = hasSelectedFilters || !!mutationFilter;
 
   useEffect(() => {
     const availableFilters = getFilterModalStats(Object.values(mutations));
@@ -263,6 +256,7 @@ function MutationsSectionHeader({
       ...availableFilters.txLevels.map(option => getCheckboxUniqKey(FilterType.TX_LEVEL, option)),
       ...HOTSPOT_OPTIONS.map(option => getCheckboxUniqKey(FilterType.HOTSPOT, option)),
       ...NEEDS_REVIEW_OPTIONS.map(option => getCheckboxUniqKey(FilterType.NEEDS_REVIEW, option)),
+      ...ATYPICAL_OPTIONS.map(option => getCheckboxUniqKey(FilterType.ATYPICAL, option)),
     ]);
   }, [mutations]);
 
@@ -274,8 +268,13 @@ function MutationsSectionHeader({
     return enabledCheckboxes.includes(getCheckboxUniqKey(type, label));
   };
 
-  function handleToggleFilterModal() {
-    setShowFilterModal(showModal => !showModal);
+  function resetFilters() {
+    setOncogenicityFilter(initFilterCheckboxState(FilterType.ONCOGENICITY, ONCOGENICITY_OPTIONS));
+    setMutationEffectFilter(initFilterCheckboxState(FilterType.MUTATION_EFFECT, MUTATION_EFFECT_OPTIONS));
+    setTxLevelFilter(initFilterCheckboxState(FilterType.TX_LEVEL, TX_LEVEL_OPTIONS));
+    setHotspotFilter(initFilterCheckboxState(FilterType.HOTSPOT, HOTSPOT_OPTIONS));
+    setNeedsReviewFilter(initFilterCheckboxState(FilterType.NEEDS_REVIEW, NEEDS_REVIEW_OPTIONS));
+    setAtypicalFilter(initFilterCheckboxState(FilterType.ATYPICAL, ATYPICAL_OPTIONS));
   }
 
   function initFilterCheckboxState(type: FilterType, options: string[]): Filter[] {
@@ -324,8 +323,8 @@ function MutationsSectionHeader({
   }
 
   return (
-    <div className={'d-flex align-items-center mb-2 mt-4'}>
-      <div className={'d-flex align-items-center mb-2'}>
+    <div className="mb-2 mt-4">
+      <div className="d-flex align-items-center mb-2">
         <h5 className="mb-0 me-2">Mutations:</h5>
         <AddMutationButton showAddMutationModal={showAddMutationModal} onClickHandler={(show: boolean) => setShowAddMutationModal(!show)} />
         <Button
@@ -338,21 +337,98 @@ function MutationsSectionHeader({
           <FaPlus className="me-2" />
           Add Range
         </Button>
-      </div>
-      <div style={{ width: '100%' }} className="d-flex align-items-center justify-content-between mb-2">
-        {mutationsAreFiltered ? (
-          <span>{`Showing ${filteredMutationKeys.length} of ${Object.keys(mutations ?? {}).length} matching the search`}</span>
-        ) : (
-          <span />
-        )}
         {Object.values(mutations ?? {}).length > 0 && isMutationListRendered && (
-          <div className="d-flex align-items-center">
-            <FaFilter
-              color={mutationsAreFiltered ? 'gold' : undefined}
-              style={{ cursor: 'pointer', minWidth: 15 }}
-              onClick={handleToggleFilterModal}
-              id="filter"
-            />
+          <div className="d-flex align-items-center ms-auto">
+            <Dropdown isOpen={showFilterDropdown} toggle={() => setShowFilterDropdown(show => !show)}>
+              <DropdownToggle
+                outline
+                color="primary"
+                className="d-flex align-items-center text-nowrap"
+                data-testid="mutation-filter-toggle"
+              >
+                <span className="position-relative d-inline-flex me-2">
+                  <FiFilter />
+                  {hasSelectedFilters && (
+                    <span className={classNames('position-absolute bg-warning rounded-circle', styles.filterDot)}>
+                      <span className="visually-hidden">Filters applied</span>
+                    </span>
+                  )}
+                </span>
+                Filter
+              </DropdownToggle>
+              <DropdownMenu end className={classNames('px-3 py-2', styles.filterDropdownMenu)}>
+                <div className="d-flex align-items-center justify-content-between border-bottom pb-2 mb-2">
+                  <span className="fw-bold">Filters</span>
+                  <Button color="link" size="sm" className="p-0" disabled={!hasSelectedFilters} onClick={resetFilters}>
+                    Reset filters
+                  </Button>
+                </div>
+                <h6 className="mb-2">Needs Review</h6>
+                <Row className="align-items-start justify-content-start">
+                  {needsReviewFilter.map((filter, index) => {
+                    return (
+                      <Col className="col-3" key={filter.label}>
+                        {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setNeedsReviewFilter))}
+                      </Col>
+                    );
+                  })}
+                </Row>
+                <h6 className="mb-2 mt-2">Atypical Alteration</h6>
+                <Row className="align-items-start justify-content-start">
+                  {atypicalFilter.map((filter, index) => {
+                    return (
+                      <Col className="col-3" key={filter.label}>
+                        {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setAtypicalFilter))}
+                      </Col>
+                    );
+                  })}
+                </Row>
+                <h6 className="mb-2 mt-2">Oncogenicity</h6>
+                <Row>
+                  {oncogenicityFilter.map((filter, index) => {
+                    return (
+                      <Col className="col-6" key={filter.label}>
+                        {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setOncogenicityFilter))}
+                      </Col>
+                    );
+                  })}
+                </Row>
+                <h6 className="mb-2 mt-2">Mutation effect</h6>
+                <Row>
+                  {mutationEffectFilter.map((filter, index) => {
+                    return (
+                      <Col className="col-6" key={filter.label}>
+                        {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setMutationEffectFilter))}
+                      </Col>
+                    );
+                  })}
+                </Row>
+                <h6 className="mb-2 mt-2">Therapeutic levels</h6>
+                <Row className="align-items-start justify-content-start">
+                  {txLevelFilter.map((filter, index) => {
+                    return (
+                      <Col className="col-2" key={filter.label}>
+                        {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setTxLevelFilter))}
+                      </Col>
+                    );
+                  })}
+                </Row>
+                {!annotatedAltsCache?.loading && (
+                  <>
+                    <h6 className="mb-2 mt-2">Hotspot</h6>
+                    <Row className="align-items-start justify-content-start">
+                      {hotspotFilter.map((filter, index) => {
+                        return (
+                          <Col className="col-3" key={filter.label}>
+                            {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setHotspotFilter))}
+                          </Col>
+                        );
+                      })}
+                    </Row>
+                  </>
+                )}
+              </DropdownMenu>
+            </Dropdown>
             <div ref={sortSelectRef} className="mx-2" style={{ width: 320 }}>
               <ReactSelect
                 defaultValue={{ label: SortOptions.DEFAULT, value: SortOptions.DEFAULT }}
@@ -379,122 +455,9 @@ function MutationsSectionHeader({
           </div>
         )}
       </div>
-      <Modal isOpen={showFilterModal} toggle={handleToggleFilterModal}>
-        <ModalHeader>
-          <Container>
-            <Row>
-              <Col>Filters</Col>
-            </Row>
-          </Container>
-        </ModalHeader>
-        <ModalBody>
-          <Container>
-            <h6 className="mb-2 mt-2">Needs Review</h6>
-            <Row className="align-items-start justify-content-start">
-              {tempNeedsReviewFilter.map((filter, index) => {
-                return (
-                  <Col className="col-3" key={filter.label}>
-                    {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setTempNeedsReviewFilter))}
-                  </Col>
-                );
-              })}
-            </Row>
-            <h6 className="mb-2">Oncogenicity</h6>
-            <Row>
-              {tempOncogenicityFilter.map((filter, index) => {
-                return (
-                  <Col className="col-6" key={filter.label}>
-                    {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setTempOncogenicityFilter))}
-                  </Col>
-                );
-              })}
-            </Row>
-            <h6 className="mb-2 mt-2">Mutation effect</h6>
-            <Row>
-              {tempMutationEffectFilter.map((filter, index) => {
-                return (
-                  <Col className="col-6" key={filter.label}>
-                    {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setTempMutationEffectFilter))}
-                  </Col>
-                );
-              })}
-            </Row>
-            <h6 className="mb-2 mt-2">Therapeutic levels</h6>
-            <Row className="align-items-start justify-content-start">
-              {tempTxLevelFilter.map((filter, index) => {
-                return (
-                  <Col className="col-2" key={filter.label}>
-                    {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setTempTxLevelFilter))}
-                  </Col>
-                );
-              })}
-            </Row>
-            {!annotatedAltsCache?.loading && (
-              <>
-                <h6 className="mb-2 mt-2">Hotspot</h6>
-                <Row className="align-items-start justify-content-start">
-                  {tempHotspotFilter.map((filter, index) => {
-                    return (
-                      <Col className="col-3" key={filter.label}>
-                        {getCheckboxGroup(filter, () => handleFilterCheckboxChange(index, setTempHotspotFilter))}
-                      </Col>
-                    );
-                  })}
-                </Row>
-              </>
-            )}
-            <Row className="justify-content-end">
-              {showFilterModalCancelButton && (
-                <Col className="px-0 me-2" style={{ flexGrow: 0 }}>
-                  <Button
-                    outline
-                    color="danger"
-                    onClick={() => {
-                      setTempOncogenicityFilter(initFilterCheckboxState(FilterType.ONCOGENICITY, ONCOGENICITY_OPTIONS));
-                      setTempMutationEffectFilter(initFilterCheckboxState(FilterType.MUTATION_EFFECT, MUTATION_EFFECT_OPTIONS));
-                      setTempTxLevelFilter(initFilterCheckboxState(FilterType.TX_LEVEL, TX_LEVEL_OPTIONS));
-                      setTempHotspotFilter(initFilterCheckboxState(FilterType.HOTSPOT, HOTSPOT_OPTIONS));
-                      setTempNeedsReviewFilter(initFilterCheckboxState(FilterType.NEEDS_REVIEW, NEEDS_REVIEW_OPTIONS));
-                    }}
-                  >
-                    Reset
-                  </Button>
-                </Col>
-              )}
-              <Col className="px-0 me-2" style={{ flexGrow: 0 }}>
-                <Button
-                  color="primary"
-                  onClick={() => {
-                    setOncogenicityFilter(tempOncogenicityFilter);
-                    setMutationEffectFilter(tempMutationEffectFilter);
-                    setTxLevelFilter(tempTxLevelFilter);
-                    setHotspotFilter(tempHotspotFilter);
-                    setNeedsReviewFilter(tempNeedsReviewFilter);
-                    setShowFilterModal(false);
-                  }}
-                >
-                  Confirm
-                </Button>
-              </Col>
-              <Col className="px-0" style={{ flexGrow: 0 }}>
-                <Button
-                  color="secondary"
-                  onClick={() => {
-                    setTempOncogenicityFilter(oncogenicityFilter);
-                    setTempMutationEffectFilter(mutationEffectFilter);
-                    setTempTxLevelFilter(txLevelFilter);
-                    setTempHotspotFilter(hotspotFilter);
-                    setTempNeedsReviewFilter(needsReviewFilter);
-                    setShowFilterModal(false);
-                  }}
-                >
-                  Cancel
-                </Button>
-              </Col>
-            </Row>
-          </Container>
-        </ModalBody>
-      </Modal>
+      {mutationsAreFiltered && (
+        <div className="mb-2">{`Showing ${filteredMutationKeys.length} of ${Object.keys(mutations ?? {}).length} matching the search`}</div>
+      )}
     </div>
   );
 }
