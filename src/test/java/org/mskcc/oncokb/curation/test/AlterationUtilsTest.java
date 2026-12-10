@@ -198,6 +198,10 @@ public class AlterationUtilsTest {
         assertTrue(isAtypicalCandidate(alterationUtils.parseAlteration("Exon 2 Deletions").getEntity()));
         assertTrue(isAtypicalCandidate(alterationUtils.parseAlteration("p61BRAF-V600E").getEntity()));
 
+        Alteration noConsequence = alterationUtils.parseAlteration("vIII").getEntity();
+        noConsequence.setConsequence(null);
+        assertTrue(isAtypicalCandidate(noConsequence));
+
         assertFalse(isAtypicalCandidate(alterationUtils.parseAlteration("V7").getEntity()));
 
         assertFalse(isAtypicalCandidate(alterationUtils.parseAlteration("V600E").getEntity()));

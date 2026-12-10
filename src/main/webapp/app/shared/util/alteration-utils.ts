@@ -36,14 +36,14 @@ export function getAtypicalMutationWarning(
   alterationData: AlterationData[],
   isAtypical: boolean,
 ): string | undefined {
-  const newMutationName = alterationData.map(alteration => getFullAlterationName(alteration)).join(', ');
-  if (isAtypical && !mutationToEdit?.atypical && alterationData.length === 1) {
-    const isRenamed = !!mutationToEdit && !mutationToEdit.name_review?.added && mutationToEdit.name !== newMutationName;
-    return isRenamed
-      ? `${mutationToEdit.name} will be renamed to ${newMutationName}. After review, its name should not be changed unless it is unlocked`
-      : `After review, ${newMutationName} should not be renamed unless it is unlocked`;
+  if (!isAtypical || mutationToEdit?.atypical || alterationData.length !== 1) {
+    return undefined;
   }
-  return undefined;
+  const newMutationName = getFullAlterationName(alterationData[0]);
+  const isRenamed = !!mutationToEdit && !mutationToEdit.name_review?.added && mutationToEdit.name !== newMutationName;
+  return isRenamed
+    ? `${mutationToEdit.name} will be renamed to ${newMutationName}. After review, its name should not be changed unless it is unlocked`
+    : `After review, ${newMutationName} should not be renamed unless it is unlocked`;
 }
 
 export function getUndecidedAtypicalCandidates(alterationData: AlterationData[], isAtypical: boolean): AlterationData[] {
