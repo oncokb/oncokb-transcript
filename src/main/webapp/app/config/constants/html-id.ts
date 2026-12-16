@@ -20,6 +20,7 @@ export const DATA_IMPORT_IMPORT_BUTTON_ID = 'data-import-import-button';
 export const REACT_TABLE_TR_GROUP_CLASS = 'rt-tr-group';
 export const GENE_HEADER_REVIEW_BUTTON_ID = 'review-button';
 export const GENE_HEADER_REVIEW_COMPLETE_BUTTON_ID = 'review-complete-button';
+export const GENE_HEADER_ONCOTAGGER_REVIEW_BUTTON_ID = 'oncotagger-review-button';
 
 export const REVIEW_PAGE_ID = 'review-page';
 

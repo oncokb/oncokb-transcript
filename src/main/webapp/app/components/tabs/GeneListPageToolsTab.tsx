@@ -3,9 +3,11 @@ import GeneSelect from 'app/shared/select/GeneSelect';
 import { componentInject } from 'app/shared/util/typed-inject';
 import { IRootStore, hasAnyAuthority } from 'app/stores';
 import { observer } from 'mobx-react';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FaExclamationCircle } from 'react-icons/fa';
-import { Button, Col, Row, Spinner } from 'reactstrap';
+import { Button, Col, FormGroup, Input, Label, Row, Spinner } from 'reactstrap';
+import { onValue, ref } from 'firebase/database';
+import DefaultBadge from 'app/shared/badge/DefaultBadge';
 import './curation-tools-tab.scss';
 import { MetaCollection } from 'app/shared/model/firebase/firebase.model';
 import SaveGeneButton from 'app/shared/button/SaveGeneButton';
@@ -14,22 +16,62 @@ import { notifyError, notifyInfo } from 'app/oncokb-commons/components/util/Noti
 import { downloadFile } from 'app/shared/util/file-utils';
 import DefaultTooltip from 'app/shared/tooltip/DefaultTooltip';
 import EvidenceDownloader from '../data-download/EvidenceDownloader';
-import { getFirebaseGenePath } from 'app/shared/util/firebase/firebase-utils';
+import { getFirebaseGenePath, getFirebasePath } from 'app/shared/util/firebase/firebase-utils';
+import { OncoTaggerGeneSuggestions } from 'app/shared/model/firebase/oncotagger.model';
+import OncoTaggerGenePreview from 'app/pages/curation/oncotagger/OncoTaggerGenePreview';
 
 export interface IGeneListPageToolsTab extends StoreProps {
   metaData: MetaCollection | null;
 }
 
-function GeneListPageToolsTab({ metaData, isDev, createGene, getGeneObject }: IGeneListPageToolsTab) {
+function GeneListPageToolsTab({ metaData, isDev, createGene, getGeneObject, firebaseDb }: IGeneListPageToolsTab) {
   const selectedGene = useRef<string>();
   const [createButtonDisabled, setCreateButtonDisabled] = useState(true);
   const [showGeneExistsWarning, setShowGeneExistsWarning] = useState(false);
   const [downloadPending, setDownloadPending] = useState(false);
   const [isCheckingGeneExists, setIsCheckingGeneExists] = useState(false);
+  const [oncoTaggerIndex, setOncoTaggerIndex] = useState<Record<string, boolean>>({});
+  const [onlyOncoTaggerGenes, setOnlyOncoTaggerGenes] = useState(false);
+
+  useEffect(() => {
+    if (!firebaseDb) {
+      return;
+    }
+    return onValue(ref(firebaseDb, getFirebasePath('ONCOTAGGER_INDEX')), snapshot => setOncoTaggerIndex(snapshot.val() ?? {}));
+  }, [firebaseDb]);
+
+  // Genes with OncoTagger data that are not in the curation platform yet, ie. the ones that can be created
+  const newOncoTaggerGenes = useMemo(
+    () => Object.keys(oncoTaggerIndex).filter(gene => oncoTaggerIndex[gene] && !metaData?.[gene]),
+    [oncoTaggerIndex, metaData],
+  );
+
+  const getOncoTaggerBadge = (hugoSymbol: string) =>
+    oncoTaggerIndex[hugoSymbol] ? (
+      <DefaultBadge square color="info" className="ms-2" style={{ fontSize: '0.7rem' }}>
+        OncoTagger
+      </DefaultBadge>
+    ) : undefined;
+
+  // undefined: not looked up (no gene selected, or the gene already exists)
+  const [oncoTaggerSuggestions, setOncoTaggerSuggestions] = useState<OncoTaggerGeneSuggestions | null | undefined>(undefined);
+
+  async function loadOncoTaggerSuggestions(gene: string) {
+    try {
+      const snapshot = await getGeneObject?.(getFirebasePath('ONCOTAGGER_GENE', gene));
+      // Ignore the response if the curator picked another gene in the meantime
+      if (selectedGene.current === gene) {
+        setOncoTaggerSuggestions((snapshot?.val() as OncoTaggerGeneSuggestions | null) ?? null);
+      }
+    } catch (error) {
+      notifyError(error, 'Issue checking OncoTagger data for the gene');
+    }
+  }
 
   async function handleChangeSelectedGene(option) {
     const gene = option?.label;
     selectedGene.current = gene;
+    setOncoTaggerSuggestions(undefined);
 
     if (!gene) {
       setCreateButtonDisabled(true);
@@ -57,6 +99,7 @@ function GeneListPageToolsTab({ metaData, isDev, createGene, getGeneObject }: IG
       } else {
         setCreateButtonDisabled(false);
         setShowGeneExistsWarning(false);
+        loadOncoTaggerSuggestions(gene);
       }
     } catch (error) {
       notifyError(error, 'Issue checking whether gene already exists');
@@ -108,9 +151,27 @@ function GeneListPageToolsTab({ metaData, isDev, createGene, getGeneObject }: IG
         <Col className="mb-3">
           <div>
             <h6 className="mb-2">{CURATE_NEW_GENE_TEXT}</h6>
+            <FormGroup check className="mb-2">
+              <Input
+                id="only-oncotagger-genes"
+                type="checkbox"
+                checked={onlyOncoTaggerGenes}
+                onChange={event => setOnlyOncoTaggerGenes(event.target.checked)}
+              />
+              <Label check for="only-oncotagger-genes">
+                Only genes with OncoTagger data ({newOncoTaggerGenes.length})
+              </Label>
+            </FormGroup>
             <div className="mb-2">
-              <GeneSelect onChange={handleChangeSelectedGene} />
+              <GeneSelect
+                onChange={handleChangeSelectedGene}
+                getOptionBadge={getOncoTaggerBadge}
+                restrictToHugoSymbols={onlyOncoTaggerGenes ? newOncoTaggerGenes : undefined}
+              />
             </div>
+            {selectedGene.current && oncoTaggerSuggestions !== undefined && (
+              <OncoTaggerGenePreview hugoSymbol={selectedGene.current} suggestions={oncoTaggerSuggestions} />
+            )}
             <div className={`d-flex align-items-center ${showGeneExistsWarning ? 'justify-content-between' : 'justify-content-end'}`}>
               {showGeneExistsWarning && (
                 <div className="error-message me-2">
@@ -158,7 +219,8 @@ function GeneListPageToolsTab({ metaData, isDev, createGene, getGeneObject }: IG
   );
 }
 
-const mapStoreToProps = ({ firebaseGeneService, authStore, routerStore }: IRootStore) => ({
+const mapStoreToProps = ({ firebaseGeneService, firebaseAppStore, authStore, routerStore }: IRootStore) => ({
+  firebaseDb: firebaseAppStore.firebaseDb,
   createGene: firebaseGeneService.createGene,
   getGeneObject: firebaseGeneService.getObject,
   isDev: hasAnyAuthority(authStore.account.authorities, [AUTHORITIES.DEV]),

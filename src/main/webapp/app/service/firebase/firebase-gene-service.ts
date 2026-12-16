@@ -21,6 +21,8 @@ import { FirebaseGeneReviewService } from 'app/service/firebase/firebase-gene-re
 import {
   findNestedUuids,
   getFirebaseGenePath,
+  getFirebaseMetaGenePath,
+  getFirebasePath,
   getFirebaseVusPath,
   isSectionRemovableWithoutReview,
 } from 'app/shared/util/firebase/firebase-utils';
@@ -33,6 +35,8 @@ import { notifyError } from 'app/oncokb-commons/components/util/NotificationUtil
 import { FirebaseDataStore } from 'app/stores/firebase/firebase-data.store';
 import { getTumorNameUuid, getUpdatedReview } from 'app/shared/util/firebase/firebase-review-utils';
 import { SentryError } from 'app/config/sentry-error';
+import { getOncoTaggerMetaFlag } from 'app/shared/util/firebase/oncotagger-utils';
+import { OncoTaggerGeneSuggestions } from 'app/shared/model/firebase/oncotagger.model';
 import { GERMLINE_INHERITANCE_MECHANISM, GERMLINE_PATH, NEW_NAME_UUID_VALUE, REFERENCE_GENOME } from 'app/config/constants/constants';
 import { alterationControllerClient, dataReleaseClient } from 'app/shared/api/clients';
 import _ from 'lodash';
@@ -307,8 +311,29 @@ export class FirebaseGeneService {
       throw error;
     }
 
+    if (!isGermline) {
+      await this.flagPendingOncoTaggerSuggestions(hugoSymbol);
+    }
+
     if (routeAfter) {
       window.location.href = routeAfter;
+    }
+  };
+
+  /**
+   * OncoTagger suggestions can be uploaded before a gene exists in the curation platform.
+   * When such a gene is created, flag it so curators see that OncoTagger suggestions are waiting for review.
+   * The gene is still created if this fails.
+   */
+  private flagPendingOncoTaggerSuggestions = async (hugoSymbol: string) => {
+    try {
+      const snapshot = await this.firebaseRepository.get(getFirebasePath('ONCOTAGGER_GENE', hugoSymbol));
+      const flag = getOncoTaggerMetaFlag(snapshot?.val() as OncoTaggerGeneSuggestions | null | undefined);
+      if (flag) {
+        await this.firebaseRepository.update(getFirebaseMetaGenePath(false, hugoSymbol), { oncoTagger: flag });
+      }
+    } catch (error) {
+      notifyError(new SentryError('The gene was created, but its OncoTagger suggestions could not be flagged for review.', { hugoSymbol }));
     }
   };
 

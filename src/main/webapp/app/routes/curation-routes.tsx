@@ -2,6 +2,7 @@ import { AUTHORITIES, GERMLINE_PATH, PAGE_ROUTE, SOMATIC_GERMLINE_SETTING_KEY, S
 import CurationPage from 'app/pages/curation/CurationPage';
 import GeneListPage from 'app/pages/curation/GeneListPage';
 import ReviewPage from 'app/pages/curation/review/ReviewPage';
+import OncoTaggerReviewPage from 'app/pages/curation/oncotagger/OncoTaggerReviewPage';
 import PrivateRoute from 'app/shared/auth/private-route';
 import { componentInject } from 'app/shared/util/typed-inject';
 import { IRootStore } from 'app/stores';
@@ -34,6 +35,12 @@ const CurationRoutes = ({ location }: StoreProps) => {
         to={isGermline ? PAGE_ROUTE.CURATION_GENE_GERMLINE : PAGE_ROUTE.CURATION_GENE_SOMATIC}
       />
       <PrivateRoute exact path={PAGE_ROUTE.CURATION_GENE_SOMATIC_REVIEW} component={ReviewPage} hasAnyAuthorities={[AUTHORITIES.CURATOR]} />
+      <PrivateRoute
+        exact
+        path={PAGE_ROUTE.CURATION_GENE_SOMATIC_ONCOTAGGER_REVIEW}
+        component={OncoTaggerReviewPage}
+        hasAnyAuthorities={[AUTHORITIES.CURATOR]}
+      />
       <PrivateRoute exact path={PAGE_ROUTE.CURATION_GENE_GERMLINE} component={CurationPage} hasAnyAuthorities={[AUTHORITIES.CURATOR]} />
       <PrivateRoute
         exact

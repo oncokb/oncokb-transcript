@@ -431,7 +431,15 @@ export class Meta {
   lastSavedBy?: string;
   movingSection?: boolean;
   review: MetaReview = new MetaReview();
+  // Set by the OncoTagger upload script. Kept outside of `review` so it does not affect the normal review workflow.
+  oncoTagger?: MetaOncoTagger;
 }
+
+export type MetaOncoTagger = {
+  pending: boolean;
+  uploadedAt?: number;
+  batchId?: string;
+};
 
 export class MetaReview {
   currentReviewer = '';
