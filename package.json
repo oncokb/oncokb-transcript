@@ -48,6 +48,7 @@
     "jest": "jest --coverage --logHeapUsage --maxWorkers=2 --config jest.conf.js",
     "jest:update": "yarn run jest -- --updateSnapshot",
     "lint": "eslint . --ext .js,.ts,.jsx,.tsx",
+    "oncotagger:upload": "ts-node --project scripts/tsconfig.json scripts/oncotagger/upload-oncotagger.ts",
     "lint:fix": "yarn run lint -- --fix",
     "prepare": "husky",
     "prettier:check": "prettier --check \"{,src/**/,webpack/}*.{md,json,yml,html,cjs,mjs,js,ts,tsx,css,scss,java}\"",

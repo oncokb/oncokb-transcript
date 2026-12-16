@@ -4,6 +4,7 @@ import { IRootStore } from 'app/stores';
 import { Col, Row } from 'reactstrap';
 import LoadingIndicator, { LoaderSize } from 'app/oncokb-commons/components/loadingIndicator/LoadingIndicator';
 import { geneNeedsReview } from 'app/shared/util/firebase/firebase-utils';
+import { geneNeedsOncoTaggerReview } from 'app/shared/util/firebase/oncotagger-utils';
 import { Link, RouteComponentProps, generatePath } from 'react-router-dom';
 import { APP_DATETIME_FORMAT, PAGE_ROUTE } from 'app/config/constants/constants';
 import OncoKBTable, { FilterableColumn } from 'app/shared/table/OncoKBTable';
@@ -29,6 +30,7 @@ type GeneMetaInfo = {
   lastModifiedAt: string;
   lastModifiedBy: string;
   needsReview: boolean;
+  needsOncoTaggerReview: boolean;
 };
 
 export interface IGeneListPage extends StoreProps, RouteComponentProps {}
@@ -63,6 +65,7 @@ const GeneListPage = (props: IGeneListPage) => {
             lastModifiedAt: props.metaData?.[key].lastModifiedAt ?? '',
             lastModifiedBy: props.metaData?.[key].lastModifiedBy ?? '',
             needsReview: geneNeedsReview(props.metaData?.[key]),
+            needsOncoTaggerReview: geneNeedsOncoTaggerReview(props.metaData?.[key]),
           };
           geneMetaInfoList.push(geneMetaInfo);
         });
@@ -106,6 +109,20 @@ const GeneListPage = (props: IGeneListPage) => {
       },
     },
   ];
+  if (!isGermline) {
+    // Not part of the default sort. Curators can sort by this column to find genes with pending OncoTagger suggestions.
+    columns.push({
+      accessor: 'needsOncoTaggerReview',
+      Header: 'Needs OncoTagger review',
+      filterType: FilterTypes.STRING,
+      getColumnFilterValue(data: GeneMetaInfo) {
+        return data.needsOncoTaggerReview ? 'Yes' : 'No';
+      },
+      Cell(cell: { value: boolean }): any {
+        return cell.value ? 'Yes' : 'No';
+      },
+    });
+  }
 
   const sidebarTabs = useMemo(() => {
     const tabs = [

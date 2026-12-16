@@ -48,6 +48,10 @@ export enum FB_COLLECTION {
   GERMLINE_VUS = 'Germline_VUS',
   RANGES = 'Ranges',
   GERMLINE_RANGES = 'Germline_Ranges',
+  ONCOTAGGER = 'OncoTagger',
+  ONCOTAGGER_TRACKING = 'OncoTagger_Tracking',
+  // { [hugoSymbol]: true } for every gene with pending OncoTagger suggestions, small enough to load in full
+  ONCOTAGGER_INDEX = 'OncoTagger_Index',
 }
 
 export const FB_COLLECTION_PATH = {
@@ -69,6 +73,10 @@ export const FB_COLLECTION_PATH = {
   GERMLINE_HISTORY: `${FB_COLLECTION.GERMLINE_HISTORY}/:hugoSymbol/api`,
   RANGE: `${FB_COLLECTION.RANGES}/:hugoSymbol`,
   GERMLINE_RANGE: `${FB_COLLECTION.GERMLINE_RANGES}/:hugoSymbol`,
+  ONCOTAGGER_GENE: `${FB_COLLECTION.ONCOTAGGER}/:hugoSymbol`,
+  ONCOTAGGER_TRACKING_GENE: `${FB_COLLECTION.ONCOTAGGER_TRACKING}/:hugoSymbol`,
+  ONCOTAGGER_INDEX: `${FB_COLLECTION.ONCOTAGGER_INDEX}`,
+  ONCOTAGGER_INDEX_GENE: `${FB_COLLECTION.ONCOTAGGER_INDEX}/:hugoSymbol`,
 };
 
 export enum ONCOKB_STYLES_ONCOGENICITY_CLASSNAMES {

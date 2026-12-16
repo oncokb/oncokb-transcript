@@ -88,6 +88,7 @@ import LevelOfEvidenceStore from 'app/entities/level-of-evidence/level-of-eviden
 import NciThesaurusStore from 'app/entities/nci-thesaurus/nci-thesaurus.store';
 import SynonymStore from 'app/entities/synonym/synonym.store';
 import { FirebaseGeneReviewService } from 'app/service/firebase/firebase-gene-review-service';
+import { FirebaseOncoTaggerService } from 'app/service/firebase/firebase-oncotagger-service';
 import { FirebaseVusService } from 'app/service/firebase/firebase-vus-service';
 import { FirebaseRangeService } from 'app/service/firebase/firebase-range-service';
 import { ModifyCancerTypeModalStore } from 'app/shared/modal/modify-cancer-type-modal.store';
@@ -170,6 +171,7 @@ export interface IRootStore {
   readonly firebaseHistoryService: FirebaseHistoryService;
   readonly firebaseVusService: FirebaseVusService;
   readonly firebaseRangeService: FirebaseRangeService;
+  readonly firebaseOncoTaggerService: FirebaseOncoTaggerService;
 }
 
 export function createStores(history: History): IRootStore {
@@ -264,6 +266,12 @@ export function createStores(history: History): IRootStore {
     firebaseGeneReviewService,
   );
   const firebaseRangeService = new FirebaseRangeService(firebaseRepository);
+  const firebaseOncoTaggerService = new FirebaseOncoTaggerService(
+    firebaseRepository,
+    rootStore.authStore,
+    firebaseMetaService,
+    firebaseHistoryService,
+  );
 
   rootStore.firebaseMetaService = firebaseMetaService;
   rootStore.firebaseHistoryService = firebaseHistoryService;
@@ -271,6 +279,7 @@ export function createStores(history: History): IRootStore {
   rootStore.firebaseGeneService = firebaseGeneService;
   rootStore.firebaseVusService = firebaseVusService;
   rootStore.firebaseRangeService = firebaseRangeService;
+  rootStore.firebaseOncoTaggerService = firebaseOncoTaggerService;
 
   /* jhipster-needle-add-store-init - JHipster will add store here */
   return rootStore;

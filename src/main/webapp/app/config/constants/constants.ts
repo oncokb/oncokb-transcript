@@ -116,6 +116,7 @@ export enum FEATURE_PAGE_ROUTE {
   CURATION_GENE = '/curation/:hugoSymbol',
   CURATION_GENE_SOMATIC = '/curation/:hugoSymbol/somatic',
   CURATION_GENE_SOMATIC_REVIEW = '/curation/:hugoSymbol/somatic/review',
+  CURATION_GENE_SOMATIC_ONCOTAGGER_REVIEW = '/curation/:hugoSymbol/somatic/oncotagger',
   CURATION_GENE_GERMLINE = '/curation/:hugoSymbol/germline',
   CURATION_GENE_GERMLINE_REVIEW = '/curation/:hugoSymbol/germline/review',
 }

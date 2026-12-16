@@ -10,7 +10,12 @@ import { Button } from 'reactstrap';
 import { notifyError } from 'app/oncokb-commons/components/util/NotificationUtils';
 import { SentryError } from 'app/config/sentry-error';
 import { generatePath, useHistory } from 'react-router-dom';
-import { GENE_HEADER_REVIEW_BUTTON_ID, GENE_HEADER_REVIEW_COMPLETE_BUTTON_ID } from 'app/config/constants/html-id';
+import {
+  GENE_HEADER_ONCOTAGGER_REVIEW_BUTTON_ID,
+  GENE_HEADER_REVIEW_BUTTON_ID,
+  GENE_HEADER_REVIEW_COMPLETE_BUTTON_ID,
+} from 'app/config/constants/html-id';
+import { geneNeedsOncoTaggerReview } from 'app/shared/util/firebase/oncotagger-utils';
 import { FaEye, FaPencil } from 'react-icons/fa6';
 import TimeAgoText from 'app/shared/text/TimeAgoText';
 import WithSeparator from 'react-with-separator';
@@ -106,6 +111,24 @@ const GeneticTypeTabHeader = ({
     return <>{button}</>;
   };
 
+  const getOncoTaggerReviewButton = () => {
+    // OncoTagger only produces somatic gene level data
+    if (isReviewing || isGermline || !geneNeedsOncoTaggerReview(meta)) {
+      return undefined;
+    }
+    return (
+      <Button
+        outline
+        color="info"
+        className="ms-2"
+        onClick={() => history.push(generatePath(PAGE_ROUTE.CURATION_GENE_SOMATIC_ONCOTAGGER_REVIEW, { hugoSymbol }))}
+        data-testid={GENE_HEADER_ONCOTAGGER_REVIEW_BUTTON_ID}
+      >
+        OncoTagger Review
+      </Button>
+    );
+  };
+
   return (
     <div className="d-flex align-items-center">
       {!isReviewing && (
@@ -126,6 +149,7 @@ const GeneticTypeTabHeader = ({
         </WithSeparator>
       )}
       {getReviewButton()}
+      {getOncoTaggerReviewButton()}
     </div>
   );
 };

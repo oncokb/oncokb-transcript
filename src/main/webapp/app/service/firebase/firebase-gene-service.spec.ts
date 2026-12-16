@@ -50,6 +50,33 @@ describe('Firebase Gene Service', () => {
       expect(mockFirebaseRepository.delete).not.toHaveBeenCalled();
     });
 
+    it('flags pending OncoTagger suggestions when a somatic gene is created', async () => {
+      mockFirebaseRepository.createIfAbsent.mockResolvedValue({ committed: true } as any);
+      mockFirebaseMetaService.createMetaGene.mockResolvedValue({ committed: true } as any);
+      mockFirebaseRepository.get.mockResolvedValue({
+        val: () => ({ batchId: 'batch-1', uploadedAt: 123, fields: { summary: { suggested: 'AI summary', valueAtUpload: '' } } }),
+      } as any);
+
+      await firebaseGeneService.createGene('NEWGENE', false);
+
+      expect(mockFirebaseRepository.get).toHaveBeenCalledWith('OncoTagger/NEWGENE');
+      expect(mockFirebaseRepository.update).toHaveBeenCalledWith('Meta/NEWGENE', {
+        oncoTagger: { pending: true, uploadedAt: 123, batchId: 'batch-1' },
+      });
+    });
+
+    it('does not flag a gene without OncoTagger suggestions, or a germline gene', async () => {
+      mockFirebaseRepository.createIfAbsent.mockResolvedValue({ committed: true } as any);
+      mockFirebaseMetaService.createMetaGene.mockResolvedValue({ committed: true } as any);
+      mockFirebaseRepository.get.mockResolvedValue({ val: () => null } as any);
+
+      await firebaseGeneService.createGene('NEWGENE', false);
+      await firebaseGeneService.createGene('NEWGENE', true);
+
+      expect(mockFirebaseRepository.get).toHaveBeenCalledTimes(1);
+      expect(mockFirebaseRepository.update).not.toHaveBeenCalled();
+    });
+
     it('blocks creation when the gene already exists', async () => {
       mockFirebaseRepository.createIfAbsent.mockResolvedValue({ committed: false } as any);
 
