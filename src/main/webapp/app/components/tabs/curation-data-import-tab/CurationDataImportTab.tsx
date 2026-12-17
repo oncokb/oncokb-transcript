@@ -396,11 +396,7 @@ const CurationDataImportTab = observer(
     const tsvFileToArray = (fileString: string) => {
       const contentList = tsvToArray(fileString);
 
-      const { headers, errors, ignoredCols } = validateHeaders(
-        contentList[0] ?? [],
-        requiredCols.map(col => col.toString()),
-        optionalCols.map(col => col.toString()),
-      );
+      const { headers, errors, ignoredCols } = validateHeaders(contentList[0] ?? [], requiredCols as string[], optionalCols as string[]);
       const rows = contentList.slice(1);
 
       if (errors.length > 0) {
