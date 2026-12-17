@@ -34,6 +34,7 @@ import {
   saveMutation,
   SomaticMutationDI,
 } from 'app/components/tabs/curation-data-import-tab/import-methods';
+import { validateHeaders } from 'app/components/tabs/curation-data-import-tab/header-validation';
 import _, { groupBy } from 'lodash';
 import { MutationList, VusObjList } from 'app/shared/model/firebase/firebase.model';
 import { getFirebaseGenePath, getFirebaseVusPath } from 'app/shared/util/firebase/firebase-utils';
@@ -351,6 +352,7 @@ const CurationDataImportTab = observer(
     const [createGene, setCreateGene] = useState(false);
     const [selectedDataTypeOption, setSelectedDateTypeOption] = useState<DataImportTypeSelectOption | null>(null);
     const [fileHeaders, setFileHeaders] = useState<string[]>([]);
+    const [ignoredFileCols, setIgnoredFileCols] = useState<string[]>([]);
     const [fileRows, setFileRows] = useState<DataRow<DataImportObj>[]>([]);
     const [fileUploadErrorMsg, setFileUploadErrorMsg] = useState('');
     const [hasFileUploadParseError, setHasFileUploadParseError] = useState(false);
@@ -382,6 +384,7 @@ const CurationDataImportTab = observer(
       setFileUploadErrorMsg('');
       setImportStatus('');
       setFileHeaders([]);
+      setIgnoredFileCols([]);
       setFileRows([]);
       setHasFileUploadParseError(false);
 
@@ -393,16 +396,24 @@ const CurationDataImportTab = observer(
     const tsvFileToArray = (fileString: string) => {
       const contentList = tsvToArray(fileString);
 
-      const headers = contentList.length > 0 ? contentList[0].map(header => header.trim().toLowerCase()).filter(header => !!header) : [];
+      const { headers, errors, ignoredCols } = validateHeaders(
+        contentList[0] ?? [],
+        requiredCols.map(col => col.toString()),
+        optionalCols.map(col => col.toString()),
+      );
       const rows = contentList.slice(1);
 
-      // check the headers
-      const allRequiredColsExist = requiredCols.every(col => headers.includes(col.toString()));
-      if (!allRequiredColsExist) {
-        setFileUploadErrorMsg('Not all required columns are presented in the file');
+      if (errors.length > 0) {
+        setFileUploadErrorMsg(errors.join(' '));
+        // Clear the previous file, otherwise it could still be imported while the error is about the new file
+        setFileHeaders([]);
+        setFileRows([]);
+        setIgnoredFileCols([]);
+        setHasFileUploadParseError(false);
         return;
       }
       setFileHeaders(headers);
+      setIgnoredFileCols(ignoredCols);
 
       let hasParsingError = false;
       const content = rows.map((row, rowIndex) => {
@@ -789,6 +800,11 @@ const CurationDataImportTab = observer(
                 {fileUploadErrorMsg && (
                   <Alert color={'danger'} className={'mt-3'}>
                     {fileUploadErrorMsg}
+                  </Alert>
+                )}
+                {ignoredFileCols.length > 0 && (
+                  <Alert color={'warning'} className={'mt-3'}>
+                    The following columns are not supported and will not be imported <b>{ignoredFileCols.join(', ')}</b>
                   </Alert>
                 )}
                 {hasFileUploadParseError && (
